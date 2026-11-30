@@ -17,6 +17,7 @@ class StockMovement extends Model {
         sequelize,
         tableName: "stock_movements",
         underscored: true,
+        timestamps: true,
         updatedAt: false,
       },
     );
