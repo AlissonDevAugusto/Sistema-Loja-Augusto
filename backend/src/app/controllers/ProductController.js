@@ -111,6 +111,23 @@ class ProductController {
       return handleError(error, res);
     }
   }
+
+  /* Responsavel por listar produto atraves do codigo de barra */
+  async findByBarcode(req, res) {
+    try {
+      const product = await Product.findOne({
+        where: { barcode: req.params.barcode },
+      });
+
+      if (!product) return notFound(res);
+
+      return res.json(product);
+    } catch (error) {
+      return handleError(error, res);
+    }
+  }
+
+  
 }
 
 export default new ProductController();
