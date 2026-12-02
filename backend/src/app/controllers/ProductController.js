@@ -127,7 +127,19 @@ class ProductController {
     }
   }
 
-  
+  /* Responsavel por listar produtos com baixo estoque */
+  async lowStock(req, res) {
+    try {
+      const products = await Product.findAll({
+        where: { stockQuantity: { [Op.lte]: minimunStockLevel } },
+        order: [["stockQuantity", "ASC"]],
+      });
+
+      return res.json(products);
+    } catch (error) {
+      return handleError(error, res);
+    }
+  }
 }
 
 export default new ProductController();
