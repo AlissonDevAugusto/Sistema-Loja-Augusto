@@ -10,13 +10,49 @@ import * as Yup from "yup";
 import Product from "../models/Product.js";
 import StockMovement from "../models/StockMovement.js";
 import minimunStockLevel from "../../config/stockLimit.js";
+import { Op } from "sequelize";
+
+const barcodeRule = Yup.string()
+  .trim()
+  .nullable()
+  .matches(/^(\d{8}|\d{12,14})$/, {
+    message: "The barcode must have 8, 12, 13, or 14 digits.",
+    excludeEmptyString: true,
+  });
+
+const priceRule = Yup.number()
+  .typeError("The price should be a number.")
+  .min(0, "The price cannot be negative");
+
+const schema = Yup.object({
+  name: Yup.string().trim().required(),
+  price: priceRule.required(),
+  category: Yup.string().required(),
+  barcode: barcodeRule,
+  stockQuantity: Yup.number().typeError().integer().min(0).default(0),
+});
+
+const yupOptions = { abortEarly: false, stripUnknown: true, strict: true };
+
+const idSchema = Yup.number()
+  .typeError("Invalid ID")
+  .integer("Invalid ID")
+  .positive("Invalid ID")
+  .required("Invalid ID");
+
+const updateSchema = Yup.object({
+  name: Yup.string().trim().min(1, "The name cannot be left empty"),
+  price: priceRule,
+  category: Yup.string().trim().min(1, "The category cannot be left empty"),
+  barcode: barcodeRule,
+});
 
 function handleError(error, res) {
   if (error instanceof Yup.ValidationError) {
     return res.status(400).json({ errors: error.errors });
   }
   if (error.name === "SequelizeUniqueConstraintError") {
-    return res.status(409).json({ errors: ["Código de barras já cadastrado"] });
+    return res.status(409).json({ errors: ["Barcode already registered"] });
   }
   if (error.name === "SequelizeValidationError") {
     return res.status(400).json({ errors: error.errors.map((e) => e.message) });
@@ -24,39 +60,23 @@ function handleError(error, res) {
   if (error.name === "SequelizeForeignKeyConstraintError") {
     return res
       .status(409)
-      .json({ errors: ["O registro está vinculado a outros dados"] });
+      .json({ errors: ["The record is linked to other data"] });
   }
   console.error(error);
-  return res.status(500).json({ errors: ["Erro interno"] });
+  return res.status(500).json({ errors: ["internal error"] });
 }
 
 function notFound(res) {
-  return res.status(404).json({ errors: ["Produto não encontrado"] });
+  return res
+    .status(404)
+    .json({ errors: ["Product not found or non-existent"] });
 }
 
 class ProductController {
   /* Responsavel por criar os Produtos */
   async store(req, res) {
-    const schema = Yup.object({
-      name: Yup.string().trim().required(),
-      price: Yup.number().required(),
-      category: Yup.string().required(),
-      barcode: Yup.string()
-        .trim()
-        .nullable()
-        .matches(/^(\d{8}|\d{12,14})$/, {
-          message: "The barcode must have 8, 12, 13, or 14 digits.",
-          excludeEmptyString: true,
-        }),
-      stockQuantity: Yup.number().typeError().integer().min(0).default(0),
-    });
-
     try {
-      const data = await schema.validate(req.body, {
-        abortEarly: false,
-        stripUnknown: true,
-        strict: true,
-      });
+      const data = await schema.validate(req.body, yupOptions);
 
       const product = await Product.sequelize.transaction(
         async (transaction) => {
@@ -68,7 +88,7 @@ class ProductController {
                 productId: newProduct.id,
                 type: "IN",
                 quantity: data.stockQuantity,
-                reason: "Estoque inicial",
+                reason: "Opening inventory",
               },
               { transaction },
             );
@@ -87,7 +107,7 @@ class ProductController {
   /* Responsavel por listar todos os Produtos */
   async index(req, res) {
     try {
-      const products = await Product.findAdll({ order: [["name", "ASC"]] });
+      const products = await Product.findAll({ order: [["name", "ASC"]] });
       return res.json(products);
     } catch (error) {
       return handleError(error, res);
@@ -96,17 +116,12 @@ class ProductController {
 
   /* Responsavel por listar um produto especifico */
   async show(req, res) {
-    const idSchema = Yup.number()
-      .typeError("ID inválido")
-      .integer("ID inválido")
-      .positive("ID inválido")
-      .required("ID inválido");
-
     try {
       const id = await idSchema.validate(req.params.id);
       const product = await Product.findByPk(id);
 
       if (!product) return notFound(res);
+      return res.json(product);
     } catch (error) {
       return handleError(error, res);
     }
@@ -136,6 +151,48 @@ class ProductController {
       });
 
       return res.json(products);
+    } catch (error) {
+      return handleError(error, res);
+    }
+  }
+
+  /* Responsavel por atualizar o produto */
+  async update(req, res) {
+    try {
+      const id = await idSchema.validate(req.params.id);
+      const updatedData = await updateSchema.validate(req.body, yupOptions);
+
+      const product = await Product.findByPk(id);
+
+      if (!product) return notFound(res);
+
+      await product.update(updatedData);
+
+      return res.json(product);
+    } catch (error) {
+      return handleError(error, res);
+    }
+  }
+
+  /* Responsavel por deletar o produto */
+  async delete(req, res) {
+    try {
+      const id = await idSchema.validate(req.params.id);
+      const product = await Product.findByPk(id);
+
+      if (!product) return notFound(res);
+
+      const movements = await StockMovement.count({ where: { productId: id } });
+
+      if (movements > 0) {
+        return res.status(409).json({
+          errors: ["A product with recorded transactions cannot be deleted "],
+        });
+      }
+
+      await product.destroy();
+
+      return res.status(204).send();
     } catch (error) {
       return handleError(error, res);
     }
