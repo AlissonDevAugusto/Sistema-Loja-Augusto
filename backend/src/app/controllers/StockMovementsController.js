@@ -23,6 +23,7 @@ const schema = Yup.object({
 const yupOptions = { abortEarly: false, stripUnknown: true, strict: true };
 
 class StockMovementController {
+  /* Responsavel por cadastrar a movimentação do produto */
   async store(req, res) {
     try {
       const dataSchema = await schema.validate(req.body, yupOptions);
@@ -87,6 +88,31 @@ class StockMovementController {
       }
       console.error(error);
       return res.status(500).json({ errors: ["Internal error"] });
+    }
+  }
+  /* Responsavel por buscar as movimentações com os dados */
+  async index(req, res) {
+    try {
+      const where = {};
+
+      if (req.query.productId) where.productId = Number(req.query.productId);
+      if (["IN", "OUT"].includes(req.query.type)) where.type = req.query.type;
+
+      const movements = await StockMovement.findAll({
+        where,
+        include: {
+          model: Product,
+          as: "product",
+          attributes: ["id", "name", "barcode"],
+        },
+        order: [["createdAt", "DESC"]],
+        limit: 100,
+      });
+
+      return res.json(movements);
+    } catch (error) {
+      console.log(error);
+      return res.status(500).json({ errors: "Internal error" });
     }
   }
 }
