@@ -49,10 +49,19 @@ class Product extends Model {
         sequelize,
         tableName: "products",
         underscored: true,
+        timestamps: true,
       },
     );
 
     return this;
+  }
+
+  static associate(models) { /* Conexão de models 'Product and StockMovement' */
+    this.hasMany(models.StockMovement, {
+      foreignKey: { name: "productId", allowNull: false },
+      as: "movements",
+      onDelete: "RESTRICT",
+    });
   }
 }
 

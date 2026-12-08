@@ -24,6 +24,14 @@ class StockMovement extends Model {
 
     return this;
   }
+
+  static associate(models) { /* Conexão de models 'StockMovement and Product' */
+    this.belongsTo(models.Product, {
+      foreignKey: { name: "productId", allowNull: false },
+      as: "product",
+      onDelete: "RESTRICT",
+    });
+  }
 }
 
 export default StockMovement;
