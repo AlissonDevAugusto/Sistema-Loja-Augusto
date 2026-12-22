@@ -11,6 +11,7 @@ import Product from "../models/Product.js";
 import StockMovement from "../models/StockMovement.js";
 import minimunStockLevel from "../../config/stockLimit.js";
 import { Op } from "sequelize";
+import Category from "../models/Category.js";
 
 const barcodeRule = Yup.string()
   .trim()
@@ -27,7 +28,7 @@ const priceRule = Yup.number()
 const schema = Yup.object({
   name: Yup.string().trim().required(),
   price: priceRule.required(),
-  category: Yup.string().required(),
+  category_id: Yup.number().required(),
   barcode: barcodeRule,
   stockQuantity: Yup.number().typeError().integer().min(0).default(0),
 });
@@ -43,7 +44,7 @@ const idSchema = Yup.number()
 const updateSchema = Yup.object({
   name: Yup.string().trim().min(1, "The name cannot be left empty"),
   price: priceRule,
-  category: Yup.string().trim().min(1, "The category cannot be left empty"),
+  category_id: Yup.number().min(1, "The category cannot be left empty"),
   barcode: barcodeRule,
 });
 
@@ -105,9 +106,16 @@ class ProductController {
   }
 
   /* Responsavel por listar todos os Produtos */
-  async index(req, res) {
+  async index(_req, res) {
     try {
-      const products = await Product.findAll({ order: [["name", "ASC"]] });
+      const products = await Product.findAll({
+        order: [["name", "ASC"]],
+        include: {
+          model: Category,
+          as: "category",
+          attributes: ["id", "name"],
+        },
+      });
       return res.json(products);
     } catch (error) {
       return handleError(error, res);
@@ -118,7 +126,13 @@ class ProductController {
   async show(req, res) {
     try {
       const id = await idSchema.validate(req.params.id);
-      const product = await Product.findByPk(id);
+      const product = await Product.findByPk(id, {
+        include: {
+          model: Category,
+          as: "category",
+          attributes: ["id", "name"],
+        },
+      });
 
       if (!product) return notFound(res);
       return res.json(product);
@@ -143,7 +157,7 @@ class ProductController {
   }
 
   /* Responsavel por listar produtos com baixo estoque */
-  async lowStock(req, res) {
+  async lowStock(_req, res) {
     try {
       const products = await Product.findAll({
         where: { stockQuantity: { [Op.lte]: minimunStockLevel } },

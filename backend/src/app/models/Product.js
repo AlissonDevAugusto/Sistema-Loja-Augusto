@@ -18,11 +18,6 @@ class Product extends Model {
           type: Sequelize.STRING,
           allowNull: true,
         },
-        category: {
-          type: Sequelize.STRING,
-          allowNull: false,
-          validate: { notEmpty: true },
-        },
         barcode: {
           type: Sequelize.STRING(14),
           allowNull: true,
@@ -56,7 +51,12 @@ class Product extends Model {
     return this;
   }
 
-  static associate(models) { /* Conexão de models 'Product and StockMovement' */
+  static associate(models) {
+    this.belongsTo(models.Category, {
+      foreignKey: { name: "category_id", allowNull: false },
+      as: "category",
+    });
+
     this.hasMany(models.StockMovement, {
       foreignKey: { name: "productId", allowNull: false },
       as: "movements",
