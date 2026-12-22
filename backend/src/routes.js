@@ -11,6 +11,8 @@ import SessionController from "./app/controllers/SessionController.js";
 import ProductController from "./app/controllers/ProductController.js";
 import StockMovementController from "./app/controllers/StockMovementsController.js";
 import authMiddleware from "././middlewares/auth.js";
+import CategoryController from "./app/controllers/CategoryController.js";
+import adminMiddleware from "./middlewares/admin.js";
 
 const routes = new Router();
 
@@ -18,15 +20,18 @@ routes.post("/users", UserController.store);
 routes.post("/session", SessionController.store);
 
 routes.use(authMiddleware);
-routes.post("/products", ProductController.store);
+routes.post("/products",adminMiddleware, ProductController.store);
 routes.get("/products", ProductController.index);
-routes.get("/products/low-stock", ProductController.lowStock);
-routes.get("/products/barcode/:barcode", ProductController.findByBarcode);
-routes.get("/products/:id", ProductController.show);
-routes.put("/products/:id", ProductController.update);
-routes.delete("/products/:id", ProductController.delete);
+routes.get("/products/low-stock",adminMiddleware, ProductController.lowStock);
+routes.get("/products/barcode/:barcode",adminMiddleware, ProductController.findByBarcode);
+routes.get("/products/:id",adminMiddleware, ProductController.show);
+routes.put("/products/:id",adminMiddleware, ProductController.update);
+routes.delete("/products/:id",adminMiddleware, ProductController.delete);
 
-routes.post("/stockMovements", StockMovementController.store);
-routes.get("/stockMovements", StockMovementController.index);
+routes.post("/stockMovements",adminMiddleware, StockMovementController.store);
+routes.get("/stockMovements",adminMiddleware, StockMovementController.index);
+
+routes.post("/categories",adminMiddleware, CategoryController.store);
+routes.get("/categories", CategoryController.index);
 
 export default routes;
