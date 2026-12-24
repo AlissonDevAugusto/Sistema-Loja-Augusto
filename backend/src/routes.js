@@ -13,14 +13,17 @@ import StockMovementController from "./app/controllers/StockMovementsController.
 import authMiddleware from "././middlewares/auth.js";
 import CategoryController from "./app/controllers/CategoryController.js";
 import adminMiddleware from "./middlewares/admin.js";
+import multer from "multer";
+import configOfMulter from "../src/config/multer.cjs";
 
 const routes = new Router();
+const uploads = multer(configOfMulter)
 
 routes.post("/users", UserController.store);
 routes.post("/session", SessionController.store);
 
 routes.use(authMiddleware);
-routes.post("/products",adminMiddleware, ProductController.store);
+routes.post("/products", uploads.single("file"), adminMiddleware, ProductController.store);
 routes.get("/products", ProductController.index);
 routes.get("/products/low-stock",adminMiddleware, ProductController.lowStock);
 routes.get("/products/barcode/:barcode",adminMiddleware, ProductController.findByBarcode);
